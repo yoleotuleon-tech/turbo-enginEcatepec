@@ -19,25 +19,24 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/cobros")
 public class CobroController {
 
-    private final AtomicLong secuencia = new AtomicLong(1);
-    private final List> cobros = new CopyOnWriteArrayList<>();
+    private final AtomicLong seq = new AtomicLong(1);
+    private final List cobros = new CopyOnWriteArrayList();
 
     @GetMapping
-    public List> listar() {
-        return new ArrayList<>(cobros);
+    public List listar() {
+        return new ArrayList(cobros);
     }
 
     @PostMapping
-    public ResponseEntity> registrar(@RequestBody Map<String, Object> payload) {
-        Map<String, Object> registro = new LinkedHashMap<>();
-        registro.put("id", secuencia.getAndIncrement());
-        registro.put("unidad", payload.getOrDefault("unidad", ""));
-        registro.put("concepto", payload.getOrDefault("concepto", ""));
-        registro.put("monto", payload.getOrDefault("monto", 0));
-        registro.put("metodoPago", payload.getOrDefault("metodoPago", "EFECTIVO"));
-        registro.put("registradoEn", Instant.now().toString());
-
-        cobros.add(registro);
-        return ResponseEntity.status(HttpStatus.CREATED).body(registro);
+    public ResponseEntity registrar(@RequestBody Map body) {
+        Map item = new LinkedHashMap();
+        item.put("id", seq.getAndIncrement());
+        item.put("unidad", body == null ? "" : body.getOrDefault("unidad", ""));
+        item.put("concepto", body == null ? "" : body.getOrDefault("concepto", ""));
+        item.put("monto", body == null ? 0 : body.getOrDefault("monto", 0));
+        item.put("metodoPago", body == null ? "EFECTIVO" : body.getOrDefault("metodoPago", "EFECTIVO"));
+        item.put("registradoEn", Instant.now().toString());
+        cobros.add(item);
+        return ResponseEntity.status(HttpStatus.CREATED).body(item);
     }
 }
