@@ -30,8 +30,8 @@ jobs:
           java-version: '21'
           cache: 'maven'
 
-      - name: 3. Compilar proyecto con Maven
-        run: mvn clean package -DskipTests
+      - name: 3. Compilar y probar proyecto con Maven
+        run: mvn clean verify
 
       - name: 4. Iniciar sesión en Azure (OIDC)
         uses: azure/login@v2
@@ -56,3 +56,9 @@ jobs:
           imageToDeploy: ${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:${{ github.sha }}
           environmentVariables: |
             SPRING_PROFILES_ACTIVE=prod
+            DATABASE_URL=${{ secrets.DATABASE_URL }}
+            DATABASE_USERNAME=${{ secrets.DATABASE_USERNAME }}
+            DATABASE_PASSWORD=${{ secrets.DATABASE_PASSWORD }}
+            JWT_SECRET=${{ secrets.JWT_SECRET }}
+            AZURE_COMMUNICATION_CONNECTION_STRING=${{ secrets.AZURE_COMMUNICATION_CONNECTION_STRING }}
+            AZURE_COMMUNICATION_FROM_PHONE_NUMBER=${{ secrets.AZURE_COMMUNICATION_FROM_PHONE_NUMBER }}

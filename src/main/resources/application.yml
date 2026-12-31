@@ -1,0 +1,19 @@
+spring:
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+app:
+  sms:
+    connection-string: ${AZURE_COMMUNICATION_CONNECTION_STRING:}
+    from-phone-number: ${AZURE_COMMUNICATION_FROM_PHONE_NUMBER:}
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration: PT12H
