@@ -31,7 +31,7 @@ jobs:
           cache: 'maven'
 
       - name: 3. Compilar proyecto con Maven
-        run: mvn clean package -DskipTests
+        run: mvn clean verify
 
       - name: 4. Iniciar sesión en Azure (OIDC)
         uses: azure/login@v2

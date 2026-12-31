@@ -253,6 +253,98 @@
       background: #eaf8f1;
     }
 
+    .trip-panel {
+      margin-bottom: 20px;
+    }
+
+    .trip-content {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 20px 23px 23px;
+    }
+
+    .trip-state {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .trip-timer {
+      display: block;
+      margin-top: 6px;
+      color: var(--ink);
+      font-size: clamp(28px, 5vw, 40px);
+      font-variant-numeric: tabular-nums;
+      font-weight: 780;
+      letter-spacing: -.04em;
+    }
+
+    .trip-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .trip-actions [hidden] {
+      display: none;
+    }
+
+    .trip-finish {
+      background: var(--green);
+      box-shadow: 0 6px 14px rgb(23 132 91 / 20%);
+    }
+
+    .trip-finish:hover {
+      background: #116c49;
+    }
+
+    .trip-message {
+      display: none;
+      margin: 0 23px 20px;
+      padding: 11px 12px;
+      border-radius: 9px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .trip-message.visible {
+      display: block;
+    }
+
+    .trip-message.success {
+      color: #176745;
+      background: #eaf8f1;
+    }
+
+    .trip-message.error {
+      color: #a63e30;
+      background: #fff0ed;
+    }
+
+    .trip-history {
+      margin-top: 20px;
+    }
+
+    .map-link {
+      color: var(--brand-dark);
+      font-size: 11px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .map-link:hover {
+      text-decoration: underline;
+    }
+
+    .gps-coordinates {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
     .workspace {
       display: grid;
       grid-template-columns: minmax(280px, 350px) minmax(0, 1fr);
@@ -588,6 +680,26 @@
         grid-template-columns: 1fr;
       }
 
+      .trip-content {
+        align-items: flex-start;
+        flex-direction: column;
+        padding-right: 18px;
+        padding-left: 18px;
+      }
+
+      .trip-actions {
+        width: 100%;
+      }
+
+      .trip-actions .primary-button {
+        flex: 1;
+      }
+
+      .trip-message {
+        margin-right: 18px;
+        margin-left: 18px;
+      }
+
       .topbar-right {
         font-size: 11px;
       }
@@ -664,6 +776,24 @@
       </article>
     </section>
 
+    <section class="panel trip-panel" aria-labelledby="trip-title">
+      <div class="panel-header">
+        <h2 class="panel-title" id="trip-title">Registrar viaje</h2>
+        <p class="panel-subtitle">El GPS guarda un punto al iniciar y otro al terminar. No registra tu ruta durante el trayecto.</p>
+      </div>
+      <div class="trip-content">
+        <div class="trip-state">
+          <span id="trip-state-label" aria-live="polite">Sin viaje activo</span>
+          <strong class="trip-timer" id="trip-timer" aria-live="off">00:00:00</strong>
+        </div>
+        <div class="trip-actions">
+          <button class="primary-button" id="start-trip" type="button">Iniciar viaje con GPS</button>
+          <button class="primary-button trip-finish" id="end-trip" type="button" hidden>Terminar y guardar</button>
+        </div>
+      </div>
+      <p class="trip-message" id="trip-message" role="status" aria-live="polite"></p>
+    </section>
+
     <section class="workspace" aria-label="Registro y movimientos de cobros">
       <article class="panel" id="nuevo-cobro">
         <div class="panel-header">
@@ -731,6 +861,32 @@
         <div class="table-footer" id="tabla-resumen" aria-live="polite">Cargando movimientos…</div>
       </article>
     </section>
+
+    <section class="panel table-panel trip-history" aria-labelledby="trip-history-title">
+      <div class="table-heading">
+        <div>
+          <h2 class="panel-title" id="trip-history-title">Viajes recientes</h2>
+          <p class="panel-subtitle">Origen y destino se guardan como coordenadas GPS.</p>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Inicio</th>
+              <th scope="col">Destino</th>
+              <th scope="col">Hora de inicio</th>
+              <th scope="col">Hora de fin</th>
+              <th scope="col">Duración</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-viajes">
+            <tr><td class="table-state" colspan="5">Cargando viajes…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="table-footer" id="viajes-resumen" aria-live="polite">Cargando viajes…</div>
+    </section>
   </main>
 
   <script>
@@ -740,6 +896,13 @@
     const tableBody = document.getElementById("tabla-cobros");
     const tableSummary = document.getElementById("tabla-resumen");
     const searchInput = document.getElementById("buscar-cobros");
+    const startTripButton = document.getElementById("start-trip");
+    const endTripButton = document.getElementById("end-trip");
+    const tripStateLabel = document.getElementById("trip-state-label");
+    const tripTimer = document.getElementById("trip-timer");
+    const tripMessage = document.getElementById("trip-message");
+    const tripsTableBody = document.getElementById("tabla-viajes");
+    const tripsSummary = document.getElementById("viajes-resumen");
     const currency = new Intl.NumberFormat("es-MX", {
       style: "currency",
       currency: "MXN",
@@ -755,10 +918,22 @@
       TARJETA: "Tarjeta"
     };
     let cobros = [];
+    let viajes = [];
+    let activeTrip = null;
 
     function showFormMessage(message, type) {
       formMessage.textContent = message;
       formMessage.className = `form-message visible ${type}`;
+    }
+
+    function showTripMessage(message, type) {
+      tripMessage.textContent = message;
+      tripMessage.className = `trip-message visible ${type}`;
+    }
+
+    function clearTripMessage() {
+      tripMessage.textContent = "";
+      tripMessage.className = "trip-message";
     }
 
     function money(value) {
@@ -879,6 +1054,222 @@
       }
     }
 
+    function formatDuration(seconds) {
+      const elapsed = Math.max(0, Math.floor(seconds));
+      const hours = String(Math.floor(elapsed / 3600)).padStart(2, "0");
+      const minutes = String(Math.floor((elapsed % 3600) / 60)).padStart(2, "0");
+      const remainingSeconds = String(elapsed % 60).padStart(2, "0");
+      return `${hours}:${minutes}:${remainingSeconds}`;
+    }
+
+    function updateTripTimer() {
+      if (!activeTrip) {
+        tripStateLabel.textContent = "Sin viaje activo";
+        tripTimer.textContent = "00:00:00";
+        startTripButton.hidden = false;
+        endTripButton.hidden = true;
+        return;
+      }
+
+      tripStateLabel.textContent = "Viaje en curso";
+      tripTimer.textContent = formatDuration((Date.now() - Date.parse(activeTrip.iniciadoEn)) / 1000);
+      startTripButton.hidden = true;
+      endTripButton.hidden = false;
+    }
+
+    function getDeviceLocation() {
+      if (!navigator.geolocation) {
+        return Promise.reject(new Error("Este dispositivo no ofrece acceso al GPS desde el navegador."));
+      }
+
+      return new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(
+          (position) => resolve({
+            punto: {
+              latitud: position.coords.latitude,
+              longitud: position.coords.longitude,
+              precisionMetros: position.coords.accuracy
+            },
+            hora: new Date(position.timestamp).toISOString()
+          }),
+          (error) => {
+            const messages = {
+              1: "Permite el acceso a la ubicación para guardar el viaje.",
+              2: "No se pudo determinar la ubicación. Revisa el GPS e inténtalo de nuevo.",
+              3: "El GPS tardó demasiado. Inténtalo de nuevo en un lugar con mejor señal."
+            };
+            reject(new Error(messages[error.code] || "No se pudo obtener la ubicación del dispositivo."));
+          },
+          { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+        );
+      });
+    }
+
+    function showTripTableState(message, retry = false) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.className = "table-state";
+      cell.colSpan = 5;
+      cell.textContent = message;
+
+      if (retry) {
+        const button = document.createElement("button");
+        button.className = "retry-button";
+        button.type = "button";
+        button.textContent = "Intentar de nuevo";
+        button.addEventListener("click", loadViajes);
+        cell.append(document.createElement("br"), button);
+      }
+
+      row.append(cell);
+      tripsTableBody.replaceChildren(row);
+    }
+
+    function locationCell(point, label) {
+      const cell = document.createElement("td");
+      const link = document.createElement("a");
+      link.className = "map-link";
+      link.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${point.latitud},${point.longitud}`)}`;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = `Ver ${label} en mapa`;
+
+      const coordinates = document.createElement("span");
+      coordinates.className = "gps-coordinates";
+      coordinates.textContent = `${Number(point.latitud).toFixed(5)}, ${Number(point.longitud).toFixed(5)} · ±${Math.round(point.precisionMetros)} m`;
+
+      cell.append(link, coordinates);
+      return cell;
+    }
+
+    function renderTrips() {
+      const sorted = [...viajes].sort((a, b) => Date.parse(b.iniciadoEn) - Date.parse(a.iniciadoEn));
+      if (!sorted.length) {
+        showTripTableState("Aún no hay viajes guardados.");
+        tripsSummary.textContent = "0 viajes";
+        return;
+      }
+
+      const rows = sorted.map((trip) => {
+        const row = document.createElement("tr");
+        const start = locationCell(trip.inicio, "origen");
+        const end = locationCell(trip.fin, "destino");
+
+        const startedAt = document.createElement("td");
+        startedAt.className = "date-cell";
+        startedAt.textContent = dateTime.format(new Date(trip.iniciadoEn));
+
+        const endedAt = document.createElement("td");
+        endedAt.className = "date-cell";
+        endedAt.textContent = dateTime.format(new Date(trip.terminadoEn));
+
+        const duration = document.createElement("td");
+        duration.className = "amount-cell";
+        duration.textContent = formatDuration(trip.duracionSegundos);
+
+        row.append(start, end, startedAt, endedAt, duration);
+        return row;
+      });
+
+      tripsTableBody.replaceChildren(...rows);
+      tripsSummary.textContent = `${sorted.length} ${sorted.length === 1 ? "viaje guardado" : "viajes guardados"}`;
+    }
+
+    async function loadViajes() {
+      showTripTableState("Cargando viajes…");
+      tripsSummary.textContent = "Cargando viajes…";
+
+      try {
+        const response = await fetch("/api/viajes");
+        if (!response.ok) {
+          throw new Error(`No se pudieron cargar los viajes (HTTP ${response.status})`);
+        }
+
+        const data = await response.json();
+        if (!Array.isArray(data)) {
+          throw new Error("La respuesta del servidor no tiene el formato esperado");
+        }
+
+        viajes = data;
+        renderTrips();
+      } catch (error) {
+        showTripTableState(error.message || "No se pudieron cargar los viajes.", true);
+        tripsSummary.textContent = "Error al cargar los viajes";
+      }
+    }
+
+    startTripButton.addEventListener("click", async () => {
+      clearTripMessage();
+      startTripButton.disabled = true;
+      startTripButton.textContent = "Buscando GPS…";
+
+      try {
+        const location = await getDeviceLocation();
+        const trip = { inicio: location.punto, iniciadoEn: location.hora };
+        sessionStorage.setItem("panel-cobros-viaje-activo", JSON.stringify(trip));
+        activeTrip = trip;
+        updateTripTimer();
+        showTripMessage("Inicio del viaje registrado. Al terminar, vuelve al panel para guardar el destino.", "success");
+      } catch (error) {
+        showTripMessage(error.message, "error");
+      } finally {
+        startTripButton.disabled = false;
+        startTripButton.textContent = "Iniciar viaje con GPS";
+      }
+    });
+
+    endTripButton.addEventListener("click", async () => {
+      clearTripMessage();
+      endTripButton.disabled = true;
+      endTripButton.textContent = "Buscando destino…";
+
+      try {
+        const location = await getDeviceLocation();
+        const response = await fetch("/api/viajes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            inicio: activeTrip.inicio,
+            fin: location.punto,
+            iniciadoEn: activeTrip.iniciadoEn,
+            terminadoEn: location.hora
+          })
+        });
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.error || `No se pudo guardar el viaje (HTTP ${response.status})`);
+        }
+
+        sessionStorage.removeItem("panel-cobros-viaje-activo");
+        activeTrip = null;
+        updateTripTimer();
+        await loadViajes();
+        showTripMessage("Viaje guardado con origen, destino y duración.", "success");
+      } catch (error) {
+        showTripMessage(error.message || "No se pudo guardar el viaje. El viaje sigue activo; intenta de nuevo.", "error");
+      } finally {
+        endTripButton.disabled = false;
+        endTripButton.textContent = "Terminar y guardar";
+      }
+    });
+
+    try {
+      const savedTrip = sessionStorage.getItem("panel-cobros-viaje-activo");
+      if (savedTrip) {
+        activeTrip = JSON.parse(savedTrip);
+        if (!activeTrip.inicio || !Number.isFinite(Date.parse(activeTrip.iniciadoEn))) {
+          throw new Error("Los datos del viaje activo están incompletos.");
+        }
+        showTripMessage("Se restauró el viaje que estaba en curso.", "success");
+      }
+    } catch (error) {
+      activeTrip = null;
+      showTripMessage(`No se pudo recuperar el viaje activo: ${error.message}`, "error");
+    }
+
+    updateTripTimer();
+    window.setInterval(updateTripTimer, 1000);
+
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       formMessage.className = "form-message";
@@ -920,6 +1311,7 @@
 
     searchInput.addEventListener("input", renderTable);
     loadCobros();
+    loadViajes();
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
